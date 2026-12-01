@@ -14,6 +14,7 @@ const { pathToFileURL } = require('url');
 
 const rootDir = path.resolve(__dirname, '..');
 const katex = require(path.join(rootDir, 'assets', 'katex', 'katex.min.js'));
+const mermaidCache = require(path.join(rootDir, 'tools', 'mermaid-cache.js'));
 
 const theme = process.env.MD2PDF_THEME === 'dark' ? 'dark' : 'light';
 const errorColor = theme === 'dark' ? '#ff7b72' : '#cf222e';
@@ -33,6 +34,13 @@ function escapeAttribute(value) {
   return String(value)
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
@@ -101,6 +109,37 @@ function renderMath(tex, displayMode) {
   });
 }
 
+const mermaidBlock = {
+  name: 'mermaidBlock',
+  level: 'block',
+  start(src) {
+    const index = src.indexOf('```mermaid');
+    return index === -1 ? undefined : index;
+  },
+  tokenizer(src) {
+    const match = mermaidCache.FENCE_RE.exec(src);
+    if (!match) {
+      return undefined;
+    }
+    return { type: 'mermaidBlock', raw: match[0], text: match[1] };
+  },
+  renderer(token) {
+    const svgPath = mermaidCache.svgPathFor(theme, token.text);
+
+    try {
+      const svg = fs.readFileSync(svgPath, 'utf8');
+      if (svg.trim()) {
+        return `<figure class="mermaid-figure">${svg}</figure>\n`;
+      }
+    } catch {
+      // 预渲染缺失时退回代码块，转换本身不中断。
+      console.warn(`md2pdf: mermaid diagram not pre-rendered for theme "${theme}": ${svgPath}`);
+    }
+
+    return `<pre class="mermaid-missing"><code>${escapeHtml(token.text)}</code></pre>\n`;
+  },
+};
+
 const mathBlock = {
   name: 'mathBlock',
   level: 'block',
@@ -168,7 +207,7 @@ module.exports = {
   page_media_type: process.env.MD2PDF_MEDIA_TYPE === 'screen' ? 'screen' : 'print',
   highlight_style: theme === 'dark' ? 'github-dark' : 'github',
   marked_extensions: [
-    { extensions: [mathBlock, mathInline] },
+    { extensions: [mermaidBlock, mathBlock, mathInline] },
     { renderer: { link: renderLink } },
   ],
   pdf_options: {

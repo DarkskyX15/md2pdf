@@ -13,6 +13,7 @@
 - **一次生成两套**：`--theme both` 输出 `{name}.light.pdf` 与 `{name}.dark.pdf`。
 - **链接可用、可搬移**：`[上一篇](01-intuition.md)` 会变成指向 `./01-intuition.pdf` 的相对链接，整个 `dist/` 目录换台机器也能点。
 - **中文排版**：A4、CJK 字体栈、代码块自动换行、表格跨页重复表头、公式与引用块避免跨页断裂。
+- **Mermaid 图表**：` ```mermaid ` 围栏在构建阶段预渲染成 SVG（矢量、亮暗两套配色），PDF 不依赖阅读器执行 JavaScript。
 
 ## 目录结构
 
@@ -28,9 +29,13 @@ md2pdf/
 │   └── dark.css                 # 暗色配色
 ├── assets/
 │   ├── katex/                   # KaTeX 0.16.10（JS、CSS、字体、许可证）
+│   ├── mermaid/                 # mermaid 12.4.0（预渲染用）
 │   └── pdf-lib/                 # pdf-lib 1.17.1（链接后处理）
 ├── tools/
-│   └── relativize-links.js      # 把 PDF 里的 file:// 链接改成相对链接
+│   ├── relativize-links.js      # 把 PDF 里的 file:// 链接改成相对链接
+│   ├── render-mermaid.js        # 把 ```mermaid 块预渲染成 SVG
+│   └── mermaid-cache.js         # 哈希与缓存路径规则（两边共用）
+├── .cache/mermaid/              # 渲染出的 SVG 缓存（已 gitignore）
 └── dist/                        # 生成产物（已 gitignore）
 ```
 
@@ -160,10 +165,38 @@ Options:
 
 已有的同名 PDF 会被直接覆盖。默认的 `dist/` 不纳入版本控制，运行 `./convert` 即可重建。
 
+## Mermaid 图表
+
+写成 `mermaid` 围栏，就会在 PDF 里变成矢量图：
+
+````markdown
+```mermaid
+graph LR
+  A[Markdown] --> B[HTML]
+  B --> C[PDF]
+```
+````
+
+图是**构建阶段预渲染**的，不依赖打开 PDF 时执行 JavaScript：
+
+1. `./convert` 扫描 Markdown 里的 ` ```mermaid ` 块
+2. `tools/render-mermaid.js` 用同一个无头 Chrome + 仓库内置的 mermaid（`assets/mermaid/`，不需要额外 `npm install`，也不需要联网）把每个块渲染成 SVG
+3. 结果缓存在 `.cache/mermaid/<主题>/<哈希>.svg`，marked 扩展把 SVG 内联进待打印的 HTML
+4. 因此 PDF 里是静态矢量图，任何阅读器显示一致；暗色主题会使用 mermaid 的 dark 配色
+
+注意：
+
+- 输出是矢量的（使用 mermaid 的 `look: classic`，避免阴影 filter 导致 Chromium 把图栅格化）
+- 图按主题分别渲染，`--theme both` 会生成亮/暗两套
+- 缓存按「图源码 + 主题 + 渲染版本」哈希；改一张图只重渲染那一张，删掉 `.cache/mermaid` 可强制全量重建
+- 只支持顶层围栏（放在列表项、引用块里的不识别），并使用 `securityLevel: 'strict'`（不解析 HTML 标签、不绑定点击事件）
+- 预渲染失败时该块退化为带提示的代码块，不会让整篇转换失败
+
 ## 工作方式
 
 ```text
 src/*.md
+  └─ mermaid 代码块 ──────────────► 预渲染成 SVG（.cache/mermaid，构建期完成）
   └─ marked + 自定义数学扩展 ──────► KaTeX HTML（解析阶段渲染，公式源码不被转义破坏）
        └─ 自定义 link renderer ────► 指向最终 PDF 的 file:// 链接
             └─ Chromium 打印 ──────► A4 PDF（含亮/暗主题 CSS、本地 KaTeX 字体）
@@ -219,6 +252,10 @@ Ubuntu 23.10+ 或容器里默认禁用了非特权 user namespace。加 `--no-sa
 
 `**[标题](链接)**：` 这种「粗体包链接 + 紧跟全角标点」的写法，marked 4.x 会退化成普通文本（把 `**[x](y)**：` 换成 `**[x](y)** ：` 就能正常加粗）。这是 marked 对 CJK 标点边界的已知问题，与链接改写无关。
 
+**出现 `mermaid diagram not pre-rendered` 警告，或图变成了代码块**
+
+打印时缓存里没有对应 SVG，通常是绕过了 `./convert` 直接调用 `md-to-pdf`。先跑一次 `./convert`（它会先预渲染），或者删掉 `.cache/mermaid` 后重新转换。
+
 **转换很慢**
 
 每篇文档、每个主题都会单独启动一次无头 Chrome（约 1–2 秒），8 篇 × 2 主题大约 20–30 秒。
@@ -229,6 +266,7 @@ Ubuntu 23.10+ 或容器里默认禁用了非特权 user namespace。加 `--no-sa
 | --- | --- | --- | --- |
 | [md-to-pdf](https://github.com/simonhaenisch/md-to-pdf) | 5.2.5 | MIT | 外部依赖 |
 | [KaTeX](https://katex.org/) | 0.16.10 | MIT（字体 SIL OFL 1.1） | `assets/katex/` |
+| [mermaid](https://mermaid.js.org/) | 12.4.0 | MIT | `assets/mermaid/` |
 | [pdf-lib](https://pdf-lib.js.org/) | 1.17.1 | MIT | `assets/pdf-lib/` |
 
 `src/` 下的 Markdown 已被 gitignore，不属于本仓库内容。

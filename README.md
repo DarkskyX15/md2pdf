@@ -13,6 +13,7 @@ Under the hood it is md-to-pdf (marked + Puppeteer + Chromium). KaTeX and the PD
 - **Both themes at once**: `--theme both` emits `{name}.light.pdf` and `{name}.dark.pdf`.
 - **Portable links**: `[previous](01-intuition.md)` becomes a link to `./01-intuition.pdf`, so the output folder works on any machine.
 - **CJK-friendly layout**: A4, CJK font stack, wrapped code blocks, repeating table headers, and page-break rules for formulas and blockquotes.
+- **Mermaid diagrams**: fenced ` ```mermaid ` blocks are pre-rendered to SVG at build time (vector output, light and dark palettes), so the PDF never depends on JavaScript in the viewer.
 
 ## Repository layout
 
@@ -28,9 +29,13 @@ md2pdf/
 │   └── dark.css                 # dark palette
 ├── assets/
 │   ├── katex/                   # KaTeX 0.16.10 (JS, CSS, fonts, license)
+│   ├── mermaid/                 # mermaid 12.4.0 bundle (for pre-rendering)
 │   └── pdf-lib/                 # pdf-lib 1.17.1 (link post-processing)
 ├── tools/
-│   └── relativize-links.js      # rewrites file:// links into relative ones
+│   ├── relativize-links.js      # rewrites file:// links into relative ones
+│   ├── render-mermaid.js        # pre-renders ```mermaid blocks to SVG
+│   └── mermaid-cache.js         # shared hashing / cache-path rules
+├── .cache/mermaid/              # rendered SVG cache (gitignored)
 └── dist/                        # generated output (gitignored)
 ```
 
@@ -159,10 +164,38 @@ Common invocations:
 
 Existing PDFs with the same name are overwritten. `dist/` is not versioned — run `./convert` to rebuild.
 
+## Mermaid diagrams
+
+A fenced block tagged `mermaid` becomes a vector diagram in the PDF:
+
+````markdown
+```mermaid
+graph LR
+  A[Markdown] --> B[HTML]
+  B --> C[PDF]
+```
+````
+
+Diagrams are **pre-rendered at build time**, not at PDF-open time:
+
+1. `./convert` scans the Markdown for ` ```mermaid ` blocks.
+2. `tools/render-mermaid.js` drives the same headless Chrome and the bundled mermaid (`assets/mermaid/`, no extra `npm install`, no network) to render each block into SVG.
+3. Results are cached under `.cache/mermaid/<theme>/<hash>.svg`; the marked extension inlines the SVG into the printed HTML.
+4. PDFs therefore contain static vector graphics — they render the same in any viewer, and dark-theme PDFs get mermaid's dark palette.
+
+Notes:
+
+- Output is vector (mermaid's `look: classic` avoids drop-shadow filters, which Chromium would otherwise rasterize).
+- Diagrams are rendered per theme, so `--theme both` produces light and dark variants.
+- The cache is keyed by a hash of the diagram source, theme and renderer version. Edit a diagram and only that one re-renders; delete `.cache/mermaid` to force a full rebuild.
+- Only top-level fences are supported (not inside list items or blockquotes), and `securityLevel: 'strict'` is used (no HTML labels, no click handlers).
+- If pre-rendering fails, the block degrades to a labelled code block instead of breaking the conversion.
+
 ## How it works
 
 ```text
 src/*.md
+  └─ mermaid blocks ──────────────────► pre-rendered SVG (.cache/mermaid, build time)
   └─ marked + custom math extensions ──► KaTeX HTML (rendered during parsing)
        └─ custom link renderer ─────────► file:// links to the final PDFs
             └─ Chromium print ──────────► A4 PDF (theme CSS, local KaTeX fonts)
@@ -218,6 +251,10 @@ The formula was not picked up by KaTeX — this project only understands `$...$`
 
 The pattern `**[title](link)**：` (bold wrapping a link, immediately followed by a full-width punctuation) degrades to plain text in marked 4.x; adding a space before the punctuation (`**[x](y)** ：`) fixes it. This is a known marked issue with CJK punctuation boundaries, unrelated to link rewriting.
 
+**`mermaid diagram not pre-rendered` warning / diagram shows as code**
+
+The SVG cache was missing when the PDF was printed — usually because `md-to-pdf` was invoked directly instead of through `./convert`. Run `./convert` (it pre-renders first), or delete `.cache/mermaid` and convert again.
+
 **Slow conversions**
 
 Every document and theme starts its own headless Chrome (about 1–2 seconds each); 8 documents × 2 themes takes roughly 20–30 seconds.
@@ -228,6 +265,7 @@ Every document and theme starts its own headless Chrome (about 1–2 seconds eac
 | --- | --- | --- | --- |
 | [md-to-pdf](https://github.com/simonhaenisch/md-to-pdf) | 5.2.5 | MIT | external dependency |
 | [KaTeX](https://katex.org/) | 0.16.10 | MIT (fonts: SIL OFL 1.1) | `assets/katex/` |
+| [mermaid](https://mermaid.js.org/) | 12.4.0 | MIT | `assets/mermaid/` |
 | [pdf-lib](https://pdf-lib.js.org/) | 1.17.1 | MIT | `assets/pdf-lib/` |
 
 Markdown sources under `src/` are gitignored and are not part of this repository.

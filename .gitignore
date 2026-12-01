@@ -9,6 +9,9 @@ src/*
 node_modules/
 .npm-cache/
 
+# Mermaid 预渲染缓存
+.cache/
+
 # 运行时临时文件
 *.tmp
 *.links-*.tmp

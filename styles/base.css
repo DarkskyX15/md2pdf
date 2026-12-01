@@ -225,3 +225,27 @@ table code {
   break-after: page;
   page-break-after: always;
 }
+
+.mermaid-figure {
+  margin: 1.2em 0;
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.mermaid-figure svg {
+  max-width: 100%;
+  height: auto;
+}
+
+pre.mermaid-missing {
+  border-style: dashed;
+}
+
+pre.mermaid-missing::before {
+  content: "mermaid diagram not pre-rendered";
+  display: block;
+  padding: 0 1em;
+  font-size: 0.8em;
+  opacity: 0.6;
+}
