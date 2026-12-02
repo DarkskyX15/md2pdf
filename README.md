@@ -19,7 +19,7 @@ Under the hood it is md-to-pdf (marked + Puppeteer + Chromium). KaTeX and the PD
 
 ```text
 md2pdf/
-├── convert                     # CLI entry point (bash)
+├── convert-to-pdf.sh           # conversion engine (bash)
 ├── src/                        # Markdown sources (default input folder, gitignored)
 ├── config/
 │   └── md-to-pdf.config.js      # math extensions, theme, margins, link rewriting
@@ -47,7 +47,7 @@ md2pdf/
 | md-to-pdf | 5.x, installed globally |
 | Chromium / Chrome | driven by Puppeteer; downloads automatically on install |
 | CJK fonts | Noto Sans CJK SC recommended (Debian/Ubuntu: `fonts-noto-cjk`) |
-| bash, coreutils | for the `convert` script itself |
+| bash, coreutils | for the `convert-to-pdf.sh` script itself |
 
 KaTeX, pdf-lib and the highlight.js stylesheets are already vendored or shipped with `md-to-pdf`; **no extra `npm install` is needed**.
 
@@ -70,7 +70,7 @@ node -v                  # expect v18 or newer
 
 ## Installing Puppeteer and Chrome
 
-`md-to-pdf` depends on Puppeteer, and `npm install -g md-to-pdf` runs Puppeteer's install script, which downloads a matching **Chrome for Testing** into the Puppeteer cache (`~/.cache/puppeteer` on Linux, `~/Library/Caches/puppeteer` on macOS). In the common case there is nothing else to do — `./convert` just works.
+`md-to-pdf` depends on Puppeteer, and `npm install -g md-to-pdf` runs Puppeteer's install script, which downloads a matching **Chrome for Testing** into the Puppeteer cache (`~/.cache/puppeteer` on Linux, `~/Library/Caches/puppeteer` on macOS). In the common case there is nothing else to do — `./convert-to-pdf.sh` just works.
 
 Check what is already cached (using the Puppeteer bundled with your global md-to-pdf):
 
@@ -101,7 +101,7 @@ npx puppeteer browsers install chrome
 
 ```bash
 export PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome
-./convert
+./convert-to-pdf.sh
 ```
 
 **Custom cache location** (read-only home directories, containers):
@@ -119,7 +119,7 @@ git clone git@github.com:DarkskyX15/md2pdf.git
 cd md2pdf
 
 cp /path/to/your/*.md src/   # put your Markdown into src/ (not tracked by git)
-./convert                    # src/*.md -> dist/*.pdf (light theme)
+./convert-to-pdf.sh                    # src/*.md -> dist/*.pdf (light theme)
 ls dist
 ```
 
@@ -128,7 +128,7 @@ ls dist
 ## CLI
 
 ```text
-Usage: ./convert [options] [file.md ...]
+Usage: ./convert-to-pdf.sh [options] [file.md ...]
 
 Options:
   -t, --theme <light|dark|both>  Theme, default light
@@ -143,13 +143,13 @@ Options:
 Common invocations:
 
 ```bash
-./convert                              # every document, light theme
-./convert --theme dark                 # every document, dark theme
-./convert --theme both                 # every document, light + dark
-./convert chapter-1.md                 # one document (resolved against src/ or cwd)
-./convert --theme dark chapter-1.md chapter-7.md
-./convert --src notes --out build      # different source and output folders
-./convert --no-sandbox                 # containers / CI without a Chrome sandbox
+./convert-to-pdf.sh                              # every document, light theme
+./convert-to-pdf.sh --theme dark                 # every document, dark theme
+./convert-to-pdf.sh --theme both                 # every document, light + dark
+./convert-to-pdf.sh chapter-1.md                 # one document (resolved against src/ or cwd)
+./convert-to-pdf.sh --theme dark chapter-1.md chapter-7.md
+./convert-to-pdf.sh --src notes --out build      # different source and output folders
+./convert-to-pdf.sh --no-sandbox                 # containers / CI without a Chrome sandbox
 ```
 
 `--src` only discovers `*.md` directly inside the given folder (no recursion). The source folder may live outside this repository; in that case only Markdown files **in the same folder** link to each other.
@@ -162,7 +162,7 @@ Common invocations:
 | `--theme dark` | `dist/{name}.pdf` (overwrites the light one) |
 | `--theme both` | `dist/{name}.light.pdf`, `dist/{name}.dark.pdf` |
 
-Existing PDFs with the same name are overwritten. `dist/` is not versioned — run `./convert` to rebuild.
+Existing PDFs with the same name are overwritten. `dist/` is not versioned — run `./convert-to-pdf.sh` to rebuild.
 
 ## Mermaid diagrams
 
@@ -178,7 +178,7 @@ graph LR
 
 Diagrams are **pre-rendered at build time**, not at PDF-open time:
 
-1. `./convert` scans the Markdown for ` ```mermaid ` blocks.
+1. `./convert-to-pdf.sh` scans the Markdown for ` ```mermaid ` blocks.
 2. `tools/render-mermaid.js` drives the same headless Chrome and the bundled mermaid (`assets/mermaid/`, no extra `npm install`, no network) to render each block into SVG.
 3. Results are cached under `.cache/mermaid/<theme>/<hash>.svg`; the marked extension inlines the SVG into the printed HTML.
 4. PDFs therefore contain static vector graphics — they render the same in any viewer, and dark-theme PDFs get mermaid's dark palette.
@@ -232,7 +232,7 @@ Relative links always carry a `./` prefix: Chrome's PDF viewer treats a name wit
 Ubuntu 23.10+ and most containers disable unprivileged user namespaces:
 
 ```bash
-./convert --no-sandbox
+./convert-to-pdf.sh --no-sandbox
 ```
 
 **`Read-only file system` while writing `~/.config/google-chrome`**
@@ -253,7 +253,7 @@ The pattern `**[title](link)**：` (bold wrapping a link, immediately followed b
 
 **`mermaid diagram not pre-rendered` warning / diagram shows as code**
 
-The SVG cache was missing when the PDF was printed — usually because `md-to-pdf` was invoked directly instead of through `./convert`. Run `./convert` (it pre-renders first), or delete `.cache/mermaid` and convert again.
+The SVG cache was missing when the PDF was printed — usually because `md-to-pdf` was invoked directly instead of through `./convert-to-pdf.sh`. Run `./convert-to-pdf.sh` (it pre-renders first), or delete `.cache/mermaid` and convert again.
 
 **Slow conversions**
 

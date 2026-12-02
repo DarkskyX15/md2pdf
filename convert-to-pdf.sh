@@ -14,7 +14,7 @@ MD_FILES=()
 
 usage() {
   cat <<'EOF'
-Usage: ./convert [options] [file.md ...]
+Usage: ./convert-to-pdf.sh [options] [file.md ...]
 
 Options:
   -t, --theme <light|dark|both>  Theme, default light
@@ -36,10 +36,10 @@ Links:
   kept unchanged.
 
 Examples:
-  ./convert
-  ./convert --theme both
-  ./convert --src notes --out build
-  ./convert --theme dark chapter-1.md chapter-7.md
+  ./convert-to-pdf.sh
+  ./convert-to-pdf.sh --theme both
+  ./convert-to-pdf.sh --src notes --out build
+  ./convert-to-pdf.sh --theme dark chapter-1.md chapter-7.md
 EOF
 }
 

@@ -19,7 +19,7 @@
 
 ```text
 md2pdf/
-├── convert                     # 命令行入口（bash）
+├── convert-to-pdf.sh           # 转换引擎（bash）
 ├── src/                        # Markdown 源文件（默认转换目录，gitignore）
 ├── config/
 │   └── md-to-pdf.config.js      # md-to-pdf 配置：数学扩展、主题、页边距、链接改写
@@ -47,7 +47,7 @@ md2pdf/
 | md-to-pdf | 5.x，需全局安装 |
 | Chromium / Chrome | md-to-pdf 通过 Puppeteer 调用；Puppeteer 安装时会自动下载 |
 | 中文字体 | 建议 Noto Sans CJK SC（Debian/Ubuntu: `fonts-noto-cjk`） |
-| bash、coreutils | `convert` 脚本本身 |
+| bash、coreutils | `convert-to-pdf.sh` 脚本本身 |
 
 KaTeX、pdf-lib、highlight.js 样式均已内置或随 `md-to-pdf` 提供，**不需要**额外 `npm install`。
 
@@ -70,7 +70,7 @@ node -v                  # 期望 v18 以上
 
 ## 安装 Puppeteer 与 Chrome
 
-`md-to-pdf` 依赖 Puppeteer，`npm install -g md-to-pdf` 会执行 Puppeteer 的安装脚本，把与它匹配的 **Chrome for Testing** 下载到 Puppeteer 缓存目录（Linux `~/.cache/puppeteer`，macOS `~/Library/Caches/puppeteer`）。一般情况下不需要额外操作，`./convert` 直接可用。
+`md-to-pdf` 依赖 Puppeteer，`npm install -g md-to-pdf` 会执行 Puppeteer 的安装脚本，把与它匹配的 **Chrome for Testing** 下载到 Puppeteer 缓存目录（Linux `~/.cache/puppeteer`，macOS `~/Library/Caches/puppeteer`）。一般情况下不需要额外操作，`./convert-to-pdf.sh` 直接可用。
 
 用 md-to-pdf 自带的 Puppeteer 查看已下载的浏览器：
 
@@ -101,7 +101,7 @@ npx puppeteer browsers install chrome
 
 ```bash
 export PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome
-./convert
+./convert-to-pdf.sh
 ```
 
 **自定义缓存位置**（home 目录只读、容器环境）：
@@ -119,7 +119,7 @@ git clone git@github.com:DarkskyX15/md2pdf.git
 cd md2pdf
 
 cp /path/to/your/*.md src/   # 把自己的 Markdown 放进 src/（该目录不进版本库）
-./convert                    # 转换 src/*.md，生成 dist/*.pdf（亮色）
+./convert-to-pdf.sh                    # 转换 src/*.md，生成 dist/*.pdf（亮色）
 ls dist
 ```
 
@@ -128,7 +128,7 @@ ls dist
 ## 命令行
 
 ```text
-Usage: ./convert [options] [file.md ...]
+Usage: ./convert-to-pdf.sh [options] [file.md ...]
 
 Options:
   -t, --theme <light|dark|both>  Theme, default light
@@ -144,13 +144,13 @@ Options:
 常用示例：
 
 ```bash
-./convert                              # 全部文档，亮色
-./convert --theme dark                 # 全部文档，暗色
-./convert --theme both                 # 全部文档，亮色 + 暗色
-./convert chapter-1.md                 # 只转一篇（相对 src/ 或当前目录均可）
-./convert --theme dark chapter-1.md chapter-7.md
-./convert --src notes --out build      # 换一个源目录和输出目录
-./convert --no-sandbox                 # 容器 / CI 里没有 Chrome 沙箱时
+./convert-to-pdf.sh                              # 全部文档，亮色
+./convert-to-pdf.sh --theme dark                 # 全部文档，暗色
+./convert-to-pdf.sh --theme both                 # 全部文档，亮色 + 暗色
+./convert-to-pdf.sh chapter-1.md                 # 只转一篇（相对 src/ 或当前目录均可）
+./convert-to-pdf.sh --theme dark chapter-1.md chapter-7.md
+./convert-to-pdf.sh --src notes --out build      # 换一个源目录和输出目录
+./convert-to-pdf.sh --no-sandbox                 # 容器 / CI 里没有 Chrome 沙箱时
 ```
 
 `--src` 只发现该目录第一层的 `*.md`，不递归。源目录可以放在仓库之外，此时只有在**同一目录**里的 `.md` 之间才会互相链接。
@@ -163,7 +163,7 @@ Options:
 | `--theme dark` | `dist/{name}.pdf`（覆盖同名亮色文件） |
 | `--theme both` | `dist/{name}.light.pdf`、`dist/{name}.dark.pdf` |
 
-已有的同名 PDF 会被直接覆盖。默认的 `dist/` 不纳入版本控制，运行 `./convert` 即可重建。
+已有的同名 PDF 会被直接覆盖。默认的 `dist/` 不纳入版本控制，运行 `./convert-to-pdf.sh` 即可重建。
 
 ## Mermaid 图表
 
@@ -179,7 +179,7 @@ graph LR
 
 图是**构建阶段预渲染**的，不依赖打开 PDF 时执行 JavaScript：
 
-1. `./convert` 扫描 Markdown 里的 ` ```mermaid ` 块
+1. `./convert-to-pdf.sh` 扫描 Markdown 里的 ` ```mermaid ` 块
 2. `tools/render-mermaid.js` 用同一个无头 Chrome + 仓库内置的 mermaid（`assets/mermaid/`，不需要额外 `npm install`，也不需要联网）把每个块渲染成 SVG
 3. 结果缓存在 `.cache/mermaid/<主题>/<哈希>.svg`，marked 扩展把 SVG 内联进待打印的 HTML
 4. 因此 PDF 里是静态矢量图，任何阅读器显示一致；暗色主题会使用 mermaid 的 dark 配色
@@ -233,7 +233,7 @@ src/*.md
 Ubuntu 23.10+ 或容器里默认禁用了非特权 user namespace。加 `--no-sandbox`：
 
 ```bash
-./convert --no-sandbox
+./convert-to-pdf.sh --no-sandbox
 ```
 
 **Chrome 启动失败：`Read-only file system` / 无法写 `~/.config/google-chrome`**
@@ -254,7 +254,7 @@ Ubuntu 23.10+ 或容器里默认禁用了非特权 user namespace。加 `--no-sa
 
 **出现 `mermaid diagram not pre-rendered` 警告，或图变成了代码块**
 
-打印时缓存里没有对应 SVG，通常是绕过了 `./convert` 直接调用 `md-to-pdf`。先跑一次 `./convert`（它会先预渲染），或者删掉 `.cache/mermaid` 后重新转换。
+打印时缓存里没有对应 SVG，通常是绕过了 `./convert-to-pdf.sh` 直接调用 `md-to-pdf`。先跑一次 `./convert-to-pdf.sh`（它会先预渲染），或者删掉 `.cache/mermaid` 后重新转换。
 
 **转换很慢**
 
