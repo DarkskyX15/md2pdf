@@ -20,6 +20,7 @@ Under the hood it is md-to-pdf (marked + Puppeteer + Chromium). KaTeX and the PD
 ```text
 md2pdf/
 ├── convert-to-pdf.sh           # conversion engine (bash)
+├── mdconv.sh                   # folder entry point: mdconv <type> (bash)
 ├── src/                        # Markdown sources (default input folder, gitignored)
 ├── config/
 │   └── md-to-pdf.config.js      # math extensions, theme, margins, link rewriting
@@ -124,6 +125,42 @@ ls dist
 ```
 
 `src/` is intentionally gitignored: this repository ships the toolchain only, and the Markdown you convert stays on your machine.
+
+## Converting Markdown outside this repository
+
+`mdconv.sh` converts Markdown that lives anywhere, in place, without copying it into `src/` first:
+
+```bash
+cd ~/notes
+/path/to/md2pdf/mdconv.sh pdf            # ~/notes/*.md -> ~/notes/*.pdf
+/path/to/md2pdf/mdconv.sh pdf --theme both ~/notes
+/path/to/md2pdf/mdconv.sh pdf --out ~/exports ~/notes
+```
+
+```text
+Usage: ./mdconv.sh <type> [options] [source ...]
+
+Types:
+  pdf               Convert Markdown files to PDF
+
+Options:
+  -o, --out <dir>   Output directory (default: single source directory,
+                    otherwise the current working directory)
+  -t, --theme <light|dark|both>   Forwarded to convert-to-pdf.sh, default light
+      --no-clobber  Skip documents whose PDF already exists in the output directory
+      --dry-run     Print the resolved work without converting or writing files
+      --no-sandbox  Forwarded to convert-to-pdf.sh (containers / CI)
+      --no-relative-links         Forwarded to convert-to-pdf.sh
+  -h, --help        Show help
+```
+
+Behaviour:
+
+- The source defaults to the current working directory; positional arguments may be directories (their first-level `*.md` files) or explicit `.md` files.
+- The destination is `--out` when given, otherwise the source directory for a single directory source, and the current working directory when several sources or explicit files are used.
+- Sources are **never copied, moved or staged**: there is no `.cache/src` or `.cache/dist`, and the Markdown files keep their content and timestamps. Conversion itself is delegated to `./convert-to-pdf.sh`, which writes each PDF straight to its target path.
+- `--theme`, `--no-sandbox` and `--no-relative-links` are forwarded unchanged; `--theme both` produces `{name}.light.pdf` and `{name}.dark.pdf`.
+- `--no-clobber` skips documents whose PDFs already exist, and `--dry-run` prints the resolved source, destination and documents without writing anything.
 
 ## CLI
 

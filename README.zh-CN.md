@@ -20,6 +20,7 @@
 ```text
 md2pdf/
 ├── convert-to-pdf.sh           # 转换引擎（bash）
+├── mdconv.sh                   # 目录级入口：mdconv <type>（bash）
 ├── src/                        # Markdown 源文件（默认转换目录，gitignore）
 ├── config/
 │   └── md-to-pdf.config.js      # md-to-pdf 配置：数学扩展、主题、页边距、链接改写
@@ -124,6 +125,42 @@ ls dist
 ```
 
 `src/` 故意不纳入版本控制：仓库只发布工具链，被转换的 Markdown 留在本地。
+
+## 在仓库外转换 Markdown
+
+`mdconv.sh` 可以直接转换任意目录里的 Markdown，就地出 PDF，不需要先拷进 `src/`：
+
+```bash
+cd ~/notes
+/path/to/md2pdf/mdconv.sh pdf            # ~/notes/*.md -> ~/notes/*.pdf
+/path/to/md2pdf/mdconv.sh pdf --theme both ~/notes
+/path/to/md2pdf/mdconv.sh pdf --out ~/exports ~/notes
+```
+
+```text
+Usage: ./mdconv.sh <type> [options] [source ...]
+
+Types:
+  pdf               Convert Markdown files to PDF
+
+Options:
+  -o, --out <dir>   Output directory (default: single source directory,
+                    otherwise the current working directory)
+  -t, --theme <light|dark|both>   Forwarded to convert-to-pdf.sh, default light
+      --no-clobber  Skip documents whose PDF already exists in the output directory
+      --dry-run     Print the resolved work without converting or writing files
+      --no-sandbox  Forwarded to convert-to-pdf.sh (containers / CI)
+      --no-relative-links         Forwarded to convert-to-pdf.sh
+  -h, --help        Show help
+```
+
+行为说明：
+
+- 源默认是当前工作目录；位置参数可以是目录（取其第一层 `*.md`）或显式 `.md` 文件。
+- 目标是 `--out` 指定的目录；否则单个目录源就用该目录，多源或显式文件则用当前工作目录。
+- **不复制、不移动、不暂存源文件**：不会出现 `.cache/src`、`.cache/dist`，Markdown 的内容和修改时间保持不变。实际转换交给 `./convert-to-pdf.sh`，由它把 PDF 直接写到目标路径。
+- `--theme`、`--no-sandbox`、`--no-relative-links` 原样透传；`--theme both` 产出 `{name}.light.pdf` 与 `{name}.dark.pdf`。
+- `--no-clobber` 跳过已有 PDF 的文档，`--dry-run` 只打印解析出的源、目标和文档，不写任何文件。
 
 ## 命令行
 
