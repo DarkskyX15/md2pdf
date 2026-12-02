@@ -18,6 +18,9 @@ node_modules/
 .probe/
 .chrome-profile/
 
+# 会话/工具目录
+.dsh/
+
 # 编辑器 / 系统
 .DS_Store
 .idea/
