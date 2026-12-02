@@ -197,7 +197,7 @@ if (process.env.MD2PDF_CHROME_PROFILE) {
   launchOptions.userDataDir = process.env.MD2PDF_CHROME_PROFILE;
 }
 
-module.exports = {
+const config = {
   stylesheet: [
     path.join(rootDir, 'assets', 'katex', 'katex.min.css'),
     path.join(rootDir, 'styles', 'base.css'),
@@ -222,3 +222,11 @@ module.exports = {
   },
   launch_options: launchOptions,
 };
+
+// convert-to-pdf.sh 逐文件设置该变量，让 md-to-pdf 直接写到最终目标，
+// 避免在源目录留下中间 PDF（只读源目录也能转换）。
+if (process.env.MD2PDF_DEST) {
+  config.dest = path.resolve(process.env.MD2PDF_DEST);
+}
+
+module.exports = config;

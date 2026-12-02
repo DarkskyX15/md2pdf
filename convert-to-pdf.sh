@@ -159,11 +159,13 @@ else
 fi
 
 # 没有显式文件参数时，转换源目录下的全部 .md
+DISCOVERED=0
 if (( ${#MD_FILES[@]} == 0 )); then
   shopt -s nullglob
   default_files=("$SRC_DIR"/*.md)
   shopt -u nullglob
   MD_FILES=("${default_files[@]}")
+  DISCOVERED=1
 fi
 
 if (( ${#MD_FILES[@]} == 0 )); then
@@ -273,33 +275,39 @@ for md_file in "${MD_FILES[@]}"; do
       export MD2PDF_LINK_SUFFIX=".pdf"
     fi
 
+    # 让 md-to-pdf 直接写到最终目标，源目录保持干净（只读源目录也能转换）。
+    export MD2PDF_DEST="$target"
+
     total=$((total + 1))
     echo "==> [$theme_name] $md_file -> $target"
 
-    # md-to-pdf 在源文件旁生成 PDF；先清掉上次的残留文件。
-    rm -f -- "$src_pdf"
+    # 清掉上次的残留文件：目标位置，以及旧行为可能留在源文件旁的 PDF。
+    rm -f -- "$target" "$src_pdf"
 
     if ! MD2PDF_THEME="$theme_name" md-to-pdf "$md_file" \
       --config-file "$CONFIG_FILE" \
       --basedir "$SCRIPT_DIR" \
       --document-title "$title"; then
-      rm -f -- "$src_pdf"
+      rm -f -- "$target" "$src_pdf"
       failed=$((failed + 1))
       failed_items+=("$md_file ($theme_name)")
       echo "    conversion failed" >&2
       continue
     fi
 
-    if [[ ! -f "$src_pdf" ]]; then
-      failed=$((failed + 1))
-      failed_items+=("$md_file ($theme_name): no PDF generated")
-      echo "    generated PDF not found: $src_pdf" >&2
-      continue
-    fi
-
-    src_abs="$(realpath -m -- "$src_pdf")"
-    if [[ "$src_abs" != "$target" ]]; then
-      mv -f -- "$src_pdf" "$target"
+    # 正常情况下 PDF 直接落在 target；保留「在源文件旁生成后搬走」的兜底分支。
+    if [[ ! -f "$target" ]]; then
+      if [[ -f "$src_pdf" ]]; then
+        src_abs="$(realpath -m -- "$src_pdf")"
+        if [[ "$src_abs" != "$target" ]]; then
+          mv -f -- "$src_pdf" "$target"
+        fi
+      else
+        failed=$((failed + 1))
+        failed_items+=("$md_file ($theme_name): no PDF generated")
+        echo "    generated PDF not found: $target" >&2
+        continue
+      fi
     fi
 
     # 把 config 写出的 file:// 绝对链接改写成相对文件链接。
@@ -335,5 +343,9 @@ if (( failed > 0 )); then
 fi
 
 echo "Done: $total PDF(s)"
-echo "  source: $SRC_DIR"
+if (( DISCOVERED )); then
+  echo "  source: $SRC_DIR"
+else
+  echo "  source: ${#MD_FILES[@]} explicit file(s)"
+fi
 echo "  output: $OUT_ABS"
