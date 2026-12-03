@@ -2,7 +2,24 @@
 set -euo pipefail
 
 # 始终以脚本所在目录为工作目录，保证 assets/、styles/、config/ 路径稳定。
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+# 解析脚本真实路径：跟随软链（~/bin/convert-to-pdf 这类），避免 SCRIPT_DIR
+# 落在链接所在目录而找不到仓库内的 assets/、config/、tools/。
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+hops=0
+while [[ -L "$SCRIPT_PATH" ]]; do
+  hops=$((hops + 1))
+  if (( hops > 40 )); then
+    echo "Error: too many symlink hops while resolving ${BASH_SOURCE[0]}" >&2
+    exit 1
+  fi
+  target="$(readlink "$SCRIPT_PATH")"
+  if [[ "$target" = /* ]]; then
+    SCRIPT_PATH="$target"
+  else
+    SCRIPT_PATH="$(dirname -- "$SCRIPT_PATH")/$target"
+  fi
+done
+SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" >/dev/null 2>&1 && pwd -P)"
 cd "$SCRIPT_DIR"
 
 THEME="light"

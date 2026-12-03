@@ -3,7 +3,24 @@ set -euo pipefail
 
 # Folder-oriented entry point: convert Markdown in place by delegating to
 # convert-to-pdf.sh. Sources are never copied, moved or staged.
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+# 解析脚本真实路径：跟随软链（~/bin/mdconv 这类），避免 SCRIPT_DIR 落在
+# 链接所在目录而找不到仓库内的 assets/、config/ 和 convert-to-pdf.sh。
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+hops=0
+while [[ -L "$SCRIPT_PATH" ]]; do
+  hops=$((hops + 1))
+  if (( hops > 40 )); then
+    echo "Error: too many symlink hops while resolving ${BASH_SOURCE[0]}" >&2
+    exit 1
+  fi
+  target="$(readlink "$SCRIPT_PATH")"
+  if [[ "$target" = /* ]]; then
+    SCRIPT_PATH="$target"
+  else
+    SCRIPT_PATH="$(dirname -- "$SCRIPT_PATH")/$target"
+  fi
+done
+SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" >/dev/null 2>&1 && pwd -P)"
 CONVERT="$SCRIPT_DIR/convert-to-pdf.sh"
 
 TYPE=""
