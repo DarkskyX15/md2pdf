@@ -126,6 +126,20 @@ ls dist
 
 `src/` is intentionally gitignored: this repository ships the toolchain only, and the Markdown you convert stays on your machine.
 
+### Put the tools on PATH
+
+Both scripts resolve their own real path, so symlinks (absolute, relative or chained) work:
+
+```bash
+mkdir -p ~/.local/bin
+ln -sf "$PWD/mdconv.sh"         ~/.local/bin/mdconv
+ln -sf "$PWD/convert-to-pdf.sh" ~/.local/bin/convert-to-pdf
+
+cd ~/notes && mdconv pdf        # works from any directory
+```
+
+The scripts follow the symlink back to the checkout, so `assets/`, `config/` and the conversion engine are still found.
+
 ## Converting Markdown outside this repository
 
 `mdconv.sh` converts Markdown that lives anywhere, in place, without copying it into `src/` first:

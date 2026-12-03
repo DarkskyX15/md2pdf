@@ -126,6 +126,20 @@ ls dist
 
 `src/` 故意不纳入版本控制：仓库只发布工具链，被转换的 Markdown 留在本地。
 
+### 把命令放到 PATH
+
+两个脚本都会解析自己的真实路径，因此软链（绝对、相对、多级）都能用：
+
+```bash
+mkdir -p ~/.local/bin
+ln -sf "$PWD/mdconv.sh"         ~/.local/bin/mdconv
+ln -sf "$PWD/convert-to-pdf.sh" ~/.local/bin/convert-to-pdf
+
+cd ~/notes && mdconv pdf        # 任意目录都能直接用
+```
+
+脚本会沿软链找到仓库本体，`assets/`、`config/` 和转换引擎都会被正确解析。
+
 ## 在仓库外转换 Markdown
 
 `mdconv.sh` 可以直接转换任意目录里的 Markdown，就地出 PDF，不需要先拷进 `src/`：
