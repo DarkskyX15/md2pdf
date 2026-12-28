@@ -20,6 +20,8 @@ node_modules/
 
 # 会话/工具目录
 .dsh/
+.agents/
+SCRATCHPAD.md
 
 # 编辑器 / 系统
 .DS_Store
