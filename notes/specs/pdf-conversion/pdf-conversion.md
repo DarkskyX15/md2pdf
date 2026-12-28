@@ -2,49 +2,29 @@
 
 ## 职责边界
 
-`convert-to-pdf.sh` 是仓库的核心 Markdown 转 PDF 引擎，配合 `config/md-to-pdf.config.js`、`styles/`、`tools/` 与 `assets/`，将指定目录或显式列表中的 Markdown 文档转换为带有 KaTeX 数学公式、亮/暗主题、Mermaid 矢量图与相对内部链接的 PDF，并直接写入目标目录。
+`app/pipeline/*`、`app/browser.ts` 与 `app/paths.ts` 构成内置的 Markdown 转 PDF 渲染管线，配合 `styles/` 与 `assets/`，在不依赖外部 `md-to-pdf` CLI 的前提下，将 Markdown 转换为支持 KaTeX 数学公式、highlight.js 代码高亮、亮/暗主题、Mermaid 矢量图与相对内部链接的 PDF。
 
 ## 核心需求与行为约定
 
-### 1. 入口脚本与 CLI 契约
+### 1. 浏览器探测与共享会话 (`app/browser.ts`)
 
-- 仓库根目录提供可执行脚本 `convert-to-pdf.sh`（由原 `convert` 重命名而来）。
-- 支持参数：
-  - `-t` / `--theme <light|dark|both>`（默认 `light`）
-  - `-o` / `--out <dir>`（默认 `dist`）
-  - `-s` / `--src <dir>`（默认 `src`，仅发现第一层 `*.md`）
-  - `--no-sandbox`（无沙箱启动 Chrome，适用于容器/CI）
-  - `--no-relative-links`（保留 `file://` 绝对链接）
-  - `-h` / `--help`（打印帮助并以状态码 `0` 退出）
-  - 可选显式 `.md` 文件路径参数
-- 无参数调用 `./convert-to-pdf.sh` 时，默认转换 `src/*.md` 并输出到 `dist/`。
+- 使用 `puppeteer-core` 替代捆绑 Chromium 的 `puppeteer`。
+- 探测优先级：`--chrome` > `MD2PDF_CHROME_PATH` > 本机常见路径与 `PATH` 中的 Chrome / Edge / Chromium。
+- 单次批量转换仅启动一个浏览器实例，供 Mermaid 预渲染与所有文档 PDF 导出共用；`--no-sandbox` 时创建临时 profile 目录并在退出时自动清理。
 
-### 2. 直接写入目标目录
+### 2. Markdown 与离线渲染管线 (`app/pipeline/markdown.ts` & `pdf.ts`)
 
-- 每篇文档的 PDF 直接输出至 `<out>/<name>.pdf`；`--theme both` 时分别输出 `<out>/<name>.light.pdf` 与 `<out>/<name>.dark.pdf`。
-- `config/md-to-pdf.config.js` 支持读取环境变量 `MD2PDF_DEST` 并透传为 `md-to-pdf` 的 `dest` 配置；`convert-to-pdf.sh` 在逐文件转换前导出该变量。
-- 转换过程不要求源目录可写，也不得在源 Markdown 旁残留中间 PDF（旧的源旁搬移逻辑仅作为兜底保留）。
-- 若文档自身 front-matter 显式指定了 `dest:`，允许其覆盖配置默认值（视为用户显式意图）。
+- 使用 `gray-matter` 解析 front-matter（支持 `document_title` 与 `dest` 覆盖），标题默认取首个 `#` 一级标题或回退至文件名。
+- 使用 `marked` 扩展在解析阶段直接渲染 KaTeX（`$...$` / `$$...$$`）与注入预渲染 Mermaid SVG；使用 `highlight.js` 进行语法高亮（样式来自离线 `assets/highlight/`）。
+- 链接改写过滤脚本类协议（`javascript:`/`vbscript:`/`data:`），保留外部链接，将 `#` 锚点与不存在或跨目录 `.md` 退化为纯文本，将同目录 `.md` 映射为目标 PDF 的 `file://` URL。
+- 通过仅监听 `127.0.0.1` 随机端口的本地 HTTP 服务托管 `assets/`、`styles/` 与源文档相对图片，使用 `page.pdf()` 按 A4（边距 20mm/18mm）与 `printBackground: true` 导出。
 
-### 3. 失败清理与退出语义
+### 3. Mermaid 预渲染与缓存 (`app/pipeline/mermaid.ts`)
 
-- 转换前清理目标路径上的旧产物；若单篇文档转换失败，清理残留/不完整的目标 PDF，继续处理其余文档，最后在汇总中列出失败项并以非零状态退出。
+- 与 Markdown 扩展共用同一套 ` ```mermaid ` 围栏正则与 SHA-256 哈希规则（包含渲染版本、Mermaid 版本、主题与换行归一化后的源码）。
+- 缓存默认存于 OS 标准用户缓存目录（Windows `%LOCALAPPDATA%\md2pdf\cache\mermaid`，Linux `~/.cache/md2pdf/mermaid`），可通过 `--cache-dir` 或 `MD2PDF_MERMAID_CACHE` 覆盖。
+- 单个图表渲染失败不中断整体转换，文档中自动回退为代码块展示。
 
-### 4. 内容管线一致性
+### 4. PDF 相对链接重写 (`app/pipeline/relativize-links.ts`)
 
-- 保持既有文档渲染管线不变：
-  - KaTeX 数学公式（marked 扩展在解析阶段渲染，离线字体/样式）
-  - 亮色 / 暗色主题 CSS（`styles/base.css`、`light.css`、`dark.css`）
-  - Mermaid 构建期预渲染为矢量 SVG（缓存在 `<repo>/.cache/mermaid/<theme>/<hash>.svg`）
-  - `tools/relativize-links.js` 通过 `pdf-lib` 将 `file://` 链接改写为 `./xxx.pdf` 相对链接
-
-### 5. 引擎自身真实路径解析
-
-- `convert-to-pdf.sh` 在计算仓库根目录（用于定位 `assets/`、`config/`、`tools/`、`styles/` 以及 `md-to-pdf --basedir`）之前，必须通过可移植的 `readlink` 循环与 `pwd -P` 解析自身真实文件路径（跳数上限 40）。
-- 通过软链或 `PATH` 调用（如 `~/.local/bin/convert-to-pdf`）时，能够正常读取仓库内配置与离线资源并完成转换，直接调用行为保持不变。
-
-## 设计约束与注意事项
-
-- `config/md-to-pdf.config.js` 通过环境变量参数化单次运行：`MD2PDF_THEME`、`MD2PDF_SOURCE_DIR`、`MD2PDF_OUTPUT_DIR`、`MD2PDF_LINK_SUFFIX`、`MD2PDF_MERMAID_CACHE`、`MD2PDF_DEST` 及沙箱/配置目录相关变量。
-- Mermaid 缓存始终位于 `<repo>/.cache/mermaid`，在仓库外转换文档时同样复用该缓存目录。
-- 路径解析逻辑在 `convert-to-pdf.sh` 与 `mdconv.sh` 中各自独立维护，不引入外部共享库或 `readlink -f` / `realpath` 依赖。
+- 使用 `pdf-lib` 扫描 PDF 页面 `/Link` 注释中的 `file://` `/URI`，将指向输出目录内部的链接转换为带 `./` 前缀的 POSIX 风格相对路径（兼容 Windows 盘符 URL），并通过临时文件原子替换写回。

@@ -4,8 +4,8 @@
 
 | 子级目录 | 项目范围 |
 | :--- | :--- |
-| `mdconv` | 目录级转换入口 `mdconv.sh`（输出类型分发、源/目标解析、零拷贝委托、选项透传与软链路径解析） |
-| `pdf-conversion` | 核心 PDF 转换引擎 `convert-to-pdf.sh`、`config/md-to-pdf.config.js`、样式与后处理工具（直写目标路径、KaTeX、Mermaid 预渲染、链接相对化与软链路径解析） |
+| `mdconv` | 跨平台命令行入口 `app/cli.ts` 与 `app/commands/pdf.ts`（输出类型分发、源/目标解析、零拷贝转换、选项处理与双平台打包） |
+| `pdf-conversion` | 核心 PDF 渲染管线 `app/pipeline/*`、`app/browser.ts`、`app/paths.ts` 与样式/离线资源（浏览器探测、KaTeX、Mermaid 预渲染、本地静态服务与 PDF 相对链接改写） |
 
 ---
 

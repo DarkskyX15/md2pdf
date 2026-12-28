@@ -1,5 +1,7 @@
 # 生成产物
 dist/
+dist-cli/
+dist-pkg/
 
 # Markdown 源文件不纳入版本控制（放本地即可）
 src/*
@@ -8,6 +10,7 @@ src/*
 # 依赖与本地缓存
 node_modules/
 .npm-cache/
+.bun-cache/
 
 # Mermaid 预渲染缓存
 .cache/

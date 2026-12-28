@@ -1,0 +1,92 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+            folder: mdconv-windows-x64
+            archive: mdconv-windows-x64.zip
+          - os: ubuntu-latest
+            target: linux
+            folder: mdconv-linux-x64
+            archive: mdconv-linux-x64.tar.gz
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Run tests
+        run: bun test
+
+      - name: Build executable
+        run: bun run scripts/build.ts --target=${{ matrix.target }}
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          .\dist-pkg\${{ matrix.folder }}\mdconv.exe --version
+          .\dist-pkg\${{ matrix.folder }}\mdconv.exe --help
+
+      - name: Smoke test (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          ./dist-pkg/${{ matrix.folder }}/mdconv --version
+          ./dist-pkg/${{ matrix.folder }}/mdconv --help
+
+      - name: Package archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path "dist-pkg\${{ matrix.folder }}\*" -DestinationPath "dist-pkg\${{ matrix.archive }}"
+
+      - name: Package archive (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: tar -czf "dist-pkg/${{ matrix.archive }}" -C dist-pkg "${{ matrix.folder }}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.folder }}
+          path: dist-pkg/${{ matrix.archive }}
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
